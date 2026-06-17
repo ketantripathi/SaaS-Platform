@@ -1,0 +1,208 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+model Organization {
+  id                 String   @id @default(auto()) @map("_id") @db.ObjectId
+  name               String
+  timezone           String   @default("Asia/Kolkata")
+  logoUrl            String?
+  brandColor         String   @default("#6366f1")
+  apiKey             String?
+  webhookUrl         String?
+  whatsappApiKey     String?
+  whatsappBusinessId String?
+  aiEnabled          Boolean  @default(true)
+  subscriptionPlan   String   @default("Professional")
+  subscriptionStatus String   @default("active")
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  users        User[]
+  leads        Lead[]
+  calls        CallRecord[]
+  chats        WhatsAppChat[]
+  automations  AutomationRule[]
+  invoices     Invoice[]
+  activityLogs ActivityLog[]
+  chatbotFlows ChatbotFlow[]
+  aiLogs       AiInteraction[]
+}
+
+model User {
+  id             String   @id @default(auto()) @map("_id") @db.ObjectId
+  email          String   @unique
+  password       String
+  name           String
+  role           String   @default("Agent")
+  avatar         String?
+  status         String   @default("Active")
+  organizationId String   @db.ObjectId
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization  Organization @relation(fields: [organizationId], references: [id])
+  calls         CallRecord[]
+  assignedLeads Lead[]       @relation("AssignedAgent")
+
+  @@index([organizationId])
+}
+
+model Lead {
+  id             String   @id @default(auto()) @map("_id") @db.ObjectId
+  name           String
+  company        String
+  email          String
+  phone          String
+  status         String   @default("New")
+  notes          String   @default("")
+  followUpDate   String?
+  followUpNote   String?
+  organizationId String   @db.ObjectId
+  assignedToId   String?  @db.ObjectId
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization   @relation(fields: [organizationId], references: [id])
+  assignedTo   User?          @relation("AssignedAgent", fields: [assignedToId], references: [id])
+  activities   LeadActivity[]
+
+  @@index([organizationId])
+  @@index([status])
+}
+
+model LeadActivity {
+  id          String   @id @default(auto()) @map("_id") @db.ObjectId
+  type        String
+  description String
+  leadId      String   @db.ObjectId
+  createdAt   DateTime @default(now())
+
+  lead Lead @relation(fields: [leadId], references: [id])
+
+  @@index([leadId])
+}
+
+model CallRecord {
+  id             String   @id @default(auto()) @map("_id") @db.ObjectId
+  number         String
+  duration       String   @default("0:00")
+  status         String
+  callType       String   @default("Internet")
+  organizationId String   @db.ObjectId
+  agentId        String   @db.ObjectId
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  agent        User         @relation(fields: [agentId], references: [id])
+
+  @@index([organizationId])
+}
+
+model WhatsAppChat {
+  id             String   @id @default(auto()) @map("_id") @db.ObjectId
+  contactName    String
+  phone          String
+  lastMessage    String   @default("")
+  unread         Int      @default(0)
+  botEnabled     Boolean  @default(false)
+  organizationId String   @db.ObjectId
+  updatedAt      DateTime @updatedAt
+  createdAt      DateTime @default(now())
+
+  organization Organization      @relation(fields: [organizationId], references: [id])
+  messages     WhatsAppMessage[]
+
+  @@index([organizationId])
+}
+
+model WhatsAppMessage {
+  id        String   @id @default(auto()) @map("_id") @db.ObjectId
+  text      String
+  outgoing  Boolean  @default(false)
+  isBot     Boolean  @default(false)
+  chatId    String   @db.ObjectId
+  createdAt DateTime @default(now())
+
+  chat WhatsAppChat @relation(fields: [chatId], references: [id])
+
+  @@index([chatId])
+}
+
+model ChatbotFlow {
+  id             String   @id @default(auto()) @map("_id") @db.ObjectId
+  name           String
+  trigger        String
+  response       String
+  enabled        Boolean  @default(true)
+  organizationId String   @db.ObjectId
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+
+  @@index([organizationId])
+}
+
+model AutomationRule {
+  id             String   @id @default(auto()) @map("_id") @db.ObjectId
+  name           String
+  description    String
+  trigger        String
+  action         String
+  enabled        Boolean  @default(true)
+  isAiPowered    Boolean  @default(false)
+  organizationId String   @db.ObjectId
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+
+  @@index([organizationId])
+}
+
+model AiInteraction {
+  id             String   @id @default(auto()) @map("_id") @db.ObjectId
+  prompt         String
+  response       String
+  context        String   @default("")
+  organizationId String   @db.ObjectId
+  userId         String   @db.ObjectId
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+
+  @@index([organizationId])
+}
+
+model Invoice {
+  id             String   @id @default(auto()) @map("_id") @db.ObjectId
+  invoiceNumber  String
+  amount         Int
+  status         String   @default("Paid")
+  plan           String
+  organizationId String   @db.ObjectId
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+
+  @@index([organizationId])
+}
+
+model ActivityLog {
+  id             String   @id @default(auto()) @map("_id") @db.ObjectId
+  type           String
+  title          String
+  description    String
+  organizationId String   @db.ObjectId
+  createdAt      DateTime @default(now())
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+
+  @@index([organizationId])
+}
